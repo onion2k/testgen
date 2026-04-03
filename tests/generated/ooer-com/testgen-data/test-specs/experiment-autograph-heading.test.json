@@ -1,0 +1,47 @@
+{
+  "id": "experiment-autograph-heading",
+  "name": "Autograph experiment shows heading",
+  "description": "Open the Autograph experiment page and confirm the main heading is visible.",
+  "startPath": "/experiments/autograph",
+  "requiresAuth": false,
+  "priority": "medium",
+  "tags": [
+    "smoke",
+    "content",
+    "experiments"
+  ],
+  "actions": [
+    {
+      "id": "goto-autograph",
+      "type": "goto",
+      "path": "/experiments/autograph"
+    }
+  ],
+  "assertions": [
+    {
+      "id": "assert-autograph-url",
+      "type": "assertUrl",
+      "value": "/experiments/autograph"
+    },
+    {
+      "id": "assert-autograph-heading-visible",
+      "type": "assertVisible",
+      "target": {
+        "pageId": "autograph",
+        "pageName": "Autograph",
+        "pagePath": "/experiments/autograph",
+        "locatorId": "autograph-heading",
+        "locatorName": "Autograph",
+        "locatorType": "text",
+        "locatorValue": "Autograph",
+        "exact": true
+      }
+    }
+  ],
+  "metadata": {
+    "promptHash": "da3d5035c61afb1595e327cbda9f2eabafe8076b3cf12b5e3c208492303092e2",
+    "generationTimestamp": "2026-04-02T20:17:08.059Z",
+    "sourceRunId": "2026-04-02T20-16-29-894Z",
+    "repairHistory": []
+  }
+}

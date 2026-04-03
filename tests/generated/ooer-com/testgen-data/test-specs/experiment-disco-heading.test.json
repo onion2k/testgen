@@ -1,0 +1,47 @@
+{
+  "id": "experiment-disco-heading",
+  "name": "Disco Ducks experiment shows heading",
+  "description": "Open the Disco Ducks experiment page and confirm the main heading is visible.",
+  "startPath": "/experiments/disco",
+  "requiresAuth": false,
+  "priority": "medium",
+  "tags": [
+    "smoke",
+    "content",
+    "experiments"
+  ],
+  "actions": [
+    {
+      "id": "goto-disco",
+      "type": "goto",
+      "path": "/experiments/disco"
+    }
+  ],
+  "assertions": [
+    {
+      "id": "assert-disco-url",
+      "type": "assertUrl",
+      "value": "/experiments/disco"
+    },
+    {
+      "id": "assert-disco-heading-visible",
+      "type": "assertVisible",
+      "target": {
+        "pageId": "disco",
+        "pageName": "Disco Ducks",
+        "pagePath": "/experiments/disco",
+        "locatorId": "disco-heading",
+        "locatorName": "Disco Ducks",
+        "locatorType": "text",
+        "locatorValue": "Disco Ducks",
+        "exact": true
+      }
+    }
+  ],
+  "metadata": {
+    "promptHash": "da3d5035c61afb1595e327cbda9f2eabafe8076b3cf12b5e3c208492303092e2",
+    "generationTimestamp": "2026-04-02T20:17:08.059Z",
+    "sourceRunId": "2026-04-02T20-16-29-894Z",
+    "repairHistory": []
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "ai-playwright-test-generator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone CLI app for discovering, generating, rendering, and repairing Playwright tests from structured test specs.",
+  "scripts": {
+    "app": "tsx src/cli.ts",
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:unit": "vitest run qa/unit",
+    "test:integration": "vitest run qa/integration"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.54.0",
+    "commander": "^14.0.0",
+    "dotenv": "^17.2.1",
+    "fast-glob": "^3.3.3",
+    "fs-extra": "^11.3.0",
+    "zod": "^4.1.5"
+  },
+  "devDependencies": {
+    "@types/fs-extra": "^11.0.4",
+    "@types/node": "^24.3.0",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  }
+}

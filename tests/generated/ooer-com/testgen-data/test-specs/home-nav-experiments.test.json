@@ -1,0 +1,47 @@
+{
+  "id": "home-nav-experiments",
+  "name": "Home navigates to experiments",
+  "description": "Open the home page and use the primary navigation to reach the experiments section.",
+  "startPath": "/",
+  "requiresAuth": false,
+  "priority": "high",
+  "tags": [
+    "smoke",
+    "navigation",
+    "experiments"
+  ],
+  "actions": [
+    {
+      "id": "goto-home",
+      "type": "goto",
+      "path": "/"
+    },
+    {
+      "id": "click-experiments-nav",
+      "type": "click",
+      "target": {
+        "pageId": "home",
+        "pageName": "Home",
+        "pagePath": "/",
+        "locatorId": "nav-experiments-link",
+        "locatorName": "Experiments",
+        "locatorType": "role",
+        "locatorValue": "link",
+        "exact": true
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "id": "assert-experiments-url",
+      "type": "assertUrl",
+      "value": "/experiments"
+    }
+  ],
+  "metadata": {
+    "promptHash": "da3d5035c61afb1595e327cbda9f2eabafe8076b3cf12b5e3c208492303092e2",
+    "generationTimestamp": "2026-04-02T20:17:08.059Z",
+    "sourceRunId": "2026-04-02T20-16-29-894Z",
+    "repairHistory": []
+  }
+}

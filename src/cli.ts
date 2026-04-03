@@ -1,0 +1,374 @@
+import path from "node:path";
+import { Command } from "commander";
+
+import { buildPrompt } from "./ai/buildPrompt.js";
+import { invokeCliProvider } from "./ai/invokeCliProvider.js";
+import { authenticateIfNeeded } from "./crawl/authenticate.js";
+import { discoverSiteGraph } from "./crawl/discoverSiteGraph.js";
+import { parseSitemapUrls } from "./crawl/sitemap.js";
+import { loadEnv, loadSiteConfig } from "./config/loadEnv.js";
+import type { CommonCliOptions, LoadedEnv } from "./config/types.js";
+import { renderAllOutputs } from "./render/renderAll.js";
+import { ensureDir, writeJsonFile, writeTextFile } from "./shared/fs.js";
+import { createRunContext, resolveAppPaths, type AppPaths } from "./shared/paths.js";
+import type { ArtifactRunContext } from "./config/types.js";
+import { sha256 } from "./shared/hash.js";
+import { testSpecListSchema, type TestSpec } from "./tests/schema.js";
+import { repairFailedTests, runGeneratedTests } from "./tests/repair.js";
+import { listStoredTests, loadTestSpecById, writeTestSpecs } from "./tests/store.js";
+import { ZodError } from "zod";
+
+const program = new Command();
+
+program
+  .name("ai-playwright-test-generator")
+  .description("Discover, generate, render, validate, and repair Playwright tests from structured specs.");
+
+program
+  .command("crawl")
+  .option("--base-url <url>")
+  .option("--auth")
+  .option("--max-pages <count>")
+  .option("--site-config <path>")
+  .action(async (options: CommonCliOptions) => {
+    const context = await bootstrap(options);
+    printWorkspaceSummary("crawl", context.env, context.paths, context.run);
+    const crawlGraph = await runCrawl(context.env, context.paths, context.run, {
+      ...options,
+      siteConfig: options.siteConfig,
+    });
+    printResultSummary([
+      `Crawled ${crawlGraph.pages.length} pages`,
+      `Discovery JSON: ${path.join(context.run.runDir, "discovery.json")}`,
+    ]);
+  });
+
+program
+  .command("generate")
+  .option("--base-url <url>")
+  .option("--auth")
+  .option("--max-pages <count>")
+  .option("--max-tests <count>")
+  .option("--hint <text...>")
+  .option("--dry-run")
+  .option("--site-config <path>")
+  .action(async (options: CommonCliOptions) => {
+    const context = await bootstrap(options);
+    printWorkspaceSummary("generate", context.env, context.paths, context.run);
+    printStage(1, "crawl");
+    const crawlGraph = await runCrawl(context.env, context.paths, context.run, options);
+    const existingTests = await listStoredTests(context.paths);
+    printStep(`Loaded ${existingTests.length} existing test specs`);
+    printStage(2, "build prompt");
+    const prompt = await buildPrompt({
+      mode: "generate",
+      baseUrl: context.env.baseUrl,
+      crawlGraph,
+      existingTests,
+      hints: options.hint ?? [],
+    });
+    printStep(`Built AI prompt${options.hint?.length ? ` with ${options.hint.length} hint(s)` : ""}`);
+    await writeTextFile(context.env.aiPromptPath, prompt);
+    await writeTextFile(path.join(context.run.runDir, "ai-prompt.txt"), prompt);
+
+    printStage(3, "invoke AI");
+    printStep("Invoking AI command");
+    const rawOutput = await invokeCliProvider(context.env.aiCommand, prompt, {
+      promptPath: context.env.aiPromptPath,
+      outputPath: context.env.aiOutputPath,
+    });
+    await writeJsonFile(path.join(context.run.runDir, "ai-output.json"), rawOutput);
+
+    printStage(4, "validate AI output");
+    const parsed = validateGeneratedTests(rawOutput, {
+      aiOutputPath: path.join(context.run.runDir, "ai-output.json"),
+      promptPath: path.join(context.run.runDir, "ai-prompt.txt"),
+    });
+    const normalized = normalizeGeneratedTests(parsed, context.run.runId, prompt, options.maxTests);
+    await writeJsonFile(path.join(context.run.runDir, "validated-tests.json"), normalized);
+    printStep(`Validated ${normalized.length} generated test spec(s)`);
+
+    if (!options.dryRun) {
+      printStage(5, "write and render");
+      await writeTestSpecs(context.paths, normalized);
+      await renderAllOutputs(context.paths, mergeUpdatedTests(existingTests, normalized));
+      printStep(`Wrote ${normalized.length} spec file(s) and rendered generated output`);
+    } else {
+      printStage(5, "dry-run complete");
+      printStep(`Validated ${normalized.length} spec(s) in dry-run mode`);
+    }
+
+    await writeTextFile(
+      path.join(context.run.runDir, "summary.md"),
+      `Generated ${normalized.length} test specs${options.dryRun ? " (dry run)" : ""}.\n`,
+    );
+    printResultSummary([
+      `Generated ${normalized.length} test spec(s)${options.dryRun ? " [dry-run]" : ""}`,
+      `TestGen data: ${context.paths.testgenDataDir}`,
+      `TestGen test specs: ${context.paths.testgenSpecDir}`,
+      `Site tests: ${context.paths.siteTestsDir}`,
+      `Site test specs: ${context.paths.siteTestSpecDir}`,
+      `Site test page objects: ${context.paths.siteTestPageObjectsDir}`,
+      `Run artifacts: ${context.run.runDir}`,
+    ]);
+  });
+
+program
+  .command("run")
+  .option("--test <idOrName>")
+  .action(async (options: CommonCliOptions) => {
+    const context = await bootstrap({});
+    printWorkspaceSummary("run", context.env, context.paths, context.run);
+    printStage(1, "load generated tests");
+    const storedTests = await listStoredTests(context.paths);
+    printStep(`Found ${storedTests.length} stored test spec(s)`);
+    printStage(2, "run Playwright");
+    const summary = await runGeneratedTests(context.paths, options.test);
+    printResultSummary([
+      `Executed ${summary.total} Playwright test(s)`,
+      `Passed: ${summary.passed}`,
+      `Failed: ${summary.failed}`,
+      `Site test specs: ${context.paths.siteTestSpecDir}`,
+      `Playwright report: ${summary.reportPath}`,
+    ]);
+  });
+
+program
+  .command("repair")
+  .option("--base-url <url>")
+  .option("--auth")
+  .option("--max-pages <count>")
+  .option("--hint <text...>")
+  .option("--test <idOrName>")
+  .option("--site-config <path>")
+  .action(async (options: CommonCliOptions) => {
+    const context = await bootstrap(options);
+    printWorkspaceSummary("repair", context.env, context.paths, context.run);
+    printStage(1, "crawl");
+    const crawlGraph = await runCrawl(context.env, context.paths, context.run, options);
+    printStage(2, "run generated tests");
+    printStep("Running repair flow against generated tests");
+    const repaired = await repairFailedTests({
+      paths: context.paths,
+      baseUrl: context.env.baseUrl,
+      aiCommand: context.env.aiCommand,
+      promptPath: context.env.aiPromptPath,
+      outputPath: context.env.aiOutputPath,
+      runDir: context.run.runDir,
+      hints: options.hint ?? [],
+      testFilter: options.test,
+      crawlGraph,
+    });
+    printResultSummary([
+      `Repaired ${repaired.length} test spec(s)`,
+      `Repair summary: ${path.join(context.run.runDir, "repair-summary.md")}`,
+      `Site test specs: ${context.paths.siteTestSpecDir}`,
+      `Site test page objects: ${context.paths.siteTestPageObjectsDir}`,
+    ]);
+  });
+
+program
+  .command("render")
+  .action(async () => {
+    const context = await bootstrap({});
+    printWorkspaceSummary("render", context.env, context.paths, context.run);
+    printStage(1, "load stored specs");
+    const storedTests = await listStoredTests(context.paths);
+    printStage(2, "render output");
+    await renderAllOutputs(context.paths, storedTests);
+    printResultSummary([
+      `Rendered ${storedTests.length} stored test spec(s)`,
+      `Site test specs: ${context.paths.siteTestSpecDir}`,
+      `Site test page objects: ${context.paths.siteTestPageObjectsDir}`,
+    ]);
+  });
+
+program
+  .command("list")
+  .action(async () => {
+    const context = await bootstrap({});
+    const storedTests = await listStoredTests(context.paths);
+    printWorkspaceSummary("list", context.env, context.paths, context.run);
+    if (storedTests.length === 0) {
+      printResultSummary([`No TestGen test specs found in ${context.paths.testgenSpecDir}`]);
+      return;
+    }
+    console.log("");
+    console.log("TestGen test specs:");
+    for (const spec of storedTests) {
+      console.log(`- ${spec.id} [${spec.requiresAuth ? "auth" : "public"}] ${spec.name}`);
+    }
+    console.log("");
+    console.log(`Total: ${storedTests.length}`);
+  });
+
+program
+  .command("validate")
+  .option("--test <idOrName>")
+  .action(async (options: CommonCliOptions) => {
+    const context = await bootstrap({});
+    printWorkspaceSummary("validate", context.env, context.paths, context.run);
+    if (options.test) {
+      const spec = await loadTestSpecById(context.paths, options.test);
+      if (!spec) {
+        throw new Error(`Unknown test: ${options.test}`);
+      }
+      printResultSummary([
+        `Validated 1 test spec`,
+        `Spec: ${spec.id}`,
+        `Path: ${path.join(context.paths.testgenSpecDir, `${spec.id}.test.json`)}`,
+      ]);
+      return;
+    }
+    const storedTests = await listStoredTests(context.paths);
+    printResultSummary([
+      `Validated ${storedTests.length} test spec(s)`,
+      `Specs directory: ${context.paths.testgenSpecDir}`,
+    ]);
+  });
+
+program.parseAsync(process.argv).catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});
+
+async function bootstrap(options: Pick<CommonCliOptions, "baseUrl">) {
+  const env = loadEnv(process.cwd(), { baseUrl: options.baseUrl });
+  const paths = resolveAppPaths(env);
+  env.authStatePath = paths.authStatePath;
+  const run = createRunContext(paths);
+  await ensureDir(run.runDir);
+  return { env, paths, run };
+}
+
+async function runCrawl(
+  env: LoadedEnv,
+  paths: AppPaths,
+  run: ArtifactRunContext,
+  options: CommonCliOptions,
+) {
+  printStep("Loading site config and auth state");
+  const siteConfig = await loadSiteConfig(options.siteConfig);
+  const authStatePath = await authenticateIfNeeded(env, siteConfig, Boolean(options.auth));
+  printStep(authStatePath ? `Using auth state: ${authStatePath}` : "Running without auth state");
+  const sitemapUrls = await loadSitemapUrls(env.baseUrl, siteConfig?.sitemapPaths);
+  printStep(`Resolved ${sitemapUrls.length} sitemap URL(s)`);
+  printStep(`Crawling ${env.baseUrl} with max pages ${Number(options.maxPages ?? env.crawlMaxPages)}`);
+  const crawlGraph = await discoverSiteGraph({
+    baseUrl: env.baseUrl,
+    maxPages: Number(options.maxPages ?? env.crawlMaxPages),
+    storageStatePath: authStatePath,
+    sitemapUrls,
+    siteConfig,
+  });
+  await writeJsonFile(path.join(run.runDir, "discovery.json"), crawlGraph);
+  printStep(`Captured ${crawlGraph.pages.length} page(s)`);
+  return crawlGraph;
+}
+
+async function loadSitemapUrls(baseUrl: string, sitemapPaths: string[] = ["/sitemap.xml"]): Promise<string[]> {
+  const urls: string[] = [];
+
+  for (const sitemapPath of sitemapPaths) {
+    const targetUrl = new URL(sitemapPath, baseUrl).toString();
+    try {
+      const response = await fetch(targetUrl);
+      if (!response.ok) {
+        continue;
+      }
+      const xml = await response.text();
+      urls.push(...parseSitemapUrls(xml));
+    } catch {
+      continue;
+    }
+  }
+
+  return urls;
+}
+
+function normalizeGeneratedTests(specs: TestSpec[], runId: string, prompt: string, maxTests?: number): TestSpec[] {
+  const limited = typeof maxTests === "number" ? specs.slice(0, maxTests) : specs;
+  return limited.map((spec) => ({
+    ...spec,
+    metadata: {
+      ...spec.metadata,
+      sourceRunId: runId,
+      generationTimestamp: new Date().toISOString(),
+      promptHash: sha256(prompt),
+      repairHistory: spec.metadata.repairHistory ?? [],
+    },
+  }));
+}
+
+function mergeUpdatedTests(existing: TestSpec[], updated: TestSpec[]): TestSpec[] {
+  const updatedById = new Map(updated.map((spec) => [spec.id, spec]));
+  const merged = existing.map((spec) => updatedById.get(spec.id) ?? spec);
+
+  for (const spec of updated) {
+    if (!existing.some((existingSpec) => existingSpec.id === spec.id)) {
+      merged.push(spec);
+    }
+  }
+
+  return merged;
+}
+
+function validateGeneratedTests(
+  rawOutput: unknown,
+  options: {
+    aiOutputPath: string;
+    promptPath: string;
+  },
+): TestSpec[] {
+  try {
+    return testSpecListSchema.parse(rawOutput);
+  } catch (error) {
+    if (!(error instanceof ZodError)) {
+      throw error;
+    }
+
+    const formattedIssues = error.issues
+      .slice(0, 8)
+      .map((issue) => `- ${issue.path.join(".") || "<root>"}: ${issue.message}`)
+      .join("\n");
+
+    throw new Error(
+      `AI output did not match the required test-spec schema.\n` +
+        `Common issue: the model returned crawl/page objects instead of test specs.\n\n` +
+        `Validation issues:\n${formattedIssues}\n\n` +
+        `Saved artifacts:\n` +
+        `- Prompt: ${options.promptPath}\n` +
+        `- Raw AI output: ${options.aiOutputPath}`,
+    );
+  }
+}
+
+function printWorkspaceSummary(
+  command: string,
+  env: LoadedEnv,
+  paths: AppPaths,
+  run: ArtifactRunContext,
+): void {
+  console.log("");
+  console.log(`${command.toUpperCase()}`);
+  console.log(`Base URL: ${env.baseUrl}`);
+  console.log(`Site workspace: ${paths.siteDir}`);
+  console.log(`Run artifacts: ${run.runDir}`);
+}
+
+function printStep(message: string): void {
+  console.log(`- ${message}`);
+}
+
+function printStage(index: number, label: string): void {
+  console.log("");
+  console.log(`Stage ${index}: ${label}`);
+}
+
+function printResultSummary(lines: string[]): void {
+  console.log("");
+  console.log("Result:");
+  for (const line of lines) {
+    console.log(`- ${line}`);
+  }
+}

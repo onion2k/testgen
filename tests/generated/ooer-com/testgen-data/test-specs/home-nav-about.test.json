@@ -1,0 +1,47 @@
+{
+  "id": "home-nav-about",
+  "name": "Home navigates to about",
+  "description": "Open the home page and use the primary navigation to reach the about page.",
+  "startPath": "/",
+  "requiresAuth": false,
+  "priority": "high",
+  "tags": [
+    "smoke",
+    "navigation",
+    "about"
+  ],
+  "actions": [
+    {
+      "id": "goto-home",
+      "type": "goto",
+      "path": "/"
+    },
+    {
+      "id": "click-about-nav",
+      "type": "click",
+      "target": {
+        "pageId": "home",
+        "pageName": "Home",
+        "pagePath": "/",
+        "locatorId": "nav-about-link",
+        "locatorName": "About",
+        "locatorType": "role",
+        "locatorValue": "link",
+        "exact": true
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "id": "assert-about-url",
+      "type": "assertUrl",
+      "value": "/about"
+    }
+  ],
+  "metadata": {
+    "promptHash": "da3d5035c61afb1595e327cbda9f2eabafe8076b3cf12b5e3c208492303092e2",
+    "generationTimestamp": "2026-04-02T20:17:08.059Z",
+    "sourceRunId": "2026-04-02T20-16-29-894Z",
+    "repairHistory": []
+  }
+}

@@ -1,0 +1,21 @@
+import path from "node:path";
+
+import { ensureDir, writeTextFile } from "../shared/fs.js";
+import type { AppPaths } from "../shared/paths.js";
+import type { TestSpec } from "../tests/schema.js";
+import { collectPageObjectInputs, renderPageObject } from "./renderPageObject.js";
+import { renderPlaywrightTest } from "./renderPlaywrightTest.js";
+
+export async function renderAllOutputs(paths: AppPaths, specs: TestSpec[]): Promise<void> {
+  await ensureDir(paths.siteTestSpecDir);
+  await ensureDir(paths.siteTestPageObjectsDir);
+
+  const pageObjects = collectPageObjectInputs(specs);
+  for (const group of pageObjects) {
+    await writeTextFile(path.join(paths.siteTestPageObjectsDir, `${group.pageId}.page.ts`), renderPageObject(group));
+  }
+
+  for (const spec of specs) {
+    await writeTextFile(path.join(paths.siteTestSpecDir, `${spec.id}.spec.ts`), renderPlaywrightTest(spec));
+  }
+}

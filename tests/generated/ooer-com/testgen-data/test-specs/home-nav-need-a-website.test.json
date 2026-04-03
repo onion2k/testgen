@@ -1,0 +1,47 @@
+{
+  "id": "home-nav-need-a-website",
+  "name": "Home navigates to need a website",
+  "description": "Open the home page and use the primary navigation to reach the contact-oriented website services page.",
+  "startPath": "/",
+  "requiresAuth": false,
+  "priority": "critical",
+  "tags": [
+    "smoke",
+    "navigation",
+    "services"
+  ],
+  "actions": [
+    {
+      "id": "goto-home",
+      "type": "goto",
+      "path": "/"
+    },
+    {
+      "id": "click-need-a-website-nav",
+      "type": "click",
+      "target": {
+        "pageId": "home",
+        "pageName": "Home",
+        "pagePath": "/",
+        "locatorId": "nav-need-a-website-link",
+        "locatorName": "Need A Website?",
+        "locatorType": "role",
+        "locatorValue": "link",
+        "exact": true
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "id": "assert-need-a-website-url",
+      "type": "assertUrl",
+      "value": "/need-a-website"
+    }
+  ],
+  "metadata": {
+    "promptHash": "da3d5035c61afb1595e327cbda9f2eabafe8076b3cf12b5e3c208492303092e2",
+    "generationTimestamp": "2026-04-02T20:17:08.059Z",
+    "sourceRunId": "2026-04-02T20-16-29-894Z",
+    "repairHistory": []
+  }
+}
