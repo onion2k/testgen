@@ -105,6 +105,7 @@ Flow:
 3. Run `AI_COMMAND`.
 4. Save a Markdown journey plan under the current run artifacts.
 5. Print the plan to the terminal.
+6. In interactive mode, optionally implement the plan immediately through the normal TestGen test-spec generation flow.
 
 ### Render
 

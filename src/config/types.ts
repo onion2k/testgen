@@ -39,6 +39,7 @@ export interface CommonCliOptions {
   maxTests?: number;
   generationMode?: "new" | "regenerate";
   hint?: string[];
+  journeyPlanText?: string;
   page?: string[];
   test?: string;
   dryRun?: boolean;

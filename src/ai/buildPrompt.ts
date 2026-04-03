@@ -11,6 +11,7 @@ export interface BuildPromptOptions {
   existingTests: TestSpec[];
   generationMode?: "new" | "regenerate";
   hints: string[];
+  journeyPlanText?: string;
   failingTest?: TestSpec;
   failureSummary?: string;
 }
@@ -145,6 +146,9 @@ export async function buildPrompt(options: BuildPromptOptions): Promise<string> 
       "Generate tests only for the pages included in the crawl graph below.",
       "",
     );
+    if (options.journeyPlanText) {
+      lines.push("", "Journey plan to implement:", options.journeyPlanText);
+    }
   }
 
   if (options.hints.length > 0) {

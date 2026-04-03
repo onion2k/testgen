@@ -20,6 +20,24 @@ describe("buildPrompt", () => {
     expect(prompt).toContain("Prefer concise, high-signal test names and descriptions.");
   });
 
+  it("includes journey plan text in generate mode when provided", async () => {
+    const prompt = await buildPrompt({
+      mode: "generate",
+      baseUrl: "http://example.test",
+      crawlGraph: {
+        baseUrl: "http://example.test",
+        visitedAt: new Date().toISOString(),
+        pages: [],
+      },
+      existingTests: [],
+      hints: [],
+      journeyPlanText: "# Journey Plan\n\n- Homepage to experiments",
+    });
+
+    expect(prompt).toContain("Journey plan to implement:");
+    expect(prompt).toContain("Homepage to experiments");
+  });
+
   it("does not include generation guidance for repair mode", async () => {
     const prompt = await buildPrompt({
       mode: "repair",

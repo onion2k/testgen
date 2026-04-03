@@ -10,7 +10,7 @@ import { discoverSiteGraph } from "./crawl/discoverSiteGraph.js";
 import { parseSitemapUrls } from "./crawl/sitemap.js";
 import { loadEnv, loadSiteConfig } from "./config/loadEnv.js";
 import type { CommonCliOptions, LoadedEnv } from "./config/types.js";
-import { runInteractiveMenu } from "./menu/interactive.js";
+import { runInteractiveMenu, type JourneyPlanResult } from "./menu/interactive.js";
 import { renderAllOutputs } from "./render/renderAll.js";
 import { ensureDir, writeJsonFile, writeTextFile } from "./shared/fs.js";
 import { createRunContext, resolveAppPaths, type AppPaths } from "./shared/paths.js";
@@ -162,7 +162,7 @@ async function executeCrawl(options: CommonCliOptions): Promise<void> {
   ]);
 }
 
-async function executePlan(options: CommonCliOptions): Promise<void> {
+async function executePlan(options: CommonCliOptions): Promise<JourneyPlanResult> {
   const context = await bootstrap(options);
   printWorkspaceSummary("plan", context.env, context.paths, context.run);
   printStage(1, "crawl");
@@ -192,6 +192,10 @@ async function executePlan(options: CommonCliOptions): Promise<void> {
   ]);
   console.log("");
   console.log(plan);
+  return {
+    options,
+    planText: plan,
+  };
 }
 
 async function executeGenerate(options: CommonCliOptions): Promise<void> {
@@ -232,6 +236,7 @@ async function executeGenerate(options: CommonCliOptions): Promise<void> {
     existingTests: selectedExistingTests,
     generationMode,
     hints: options.hint ?? [],
+    journeyPlanText: options.journeyPlanText,
   });
   printStep(`Built AI prompt${options.hint?.length ? ` with ${options.hint.length} hint(s)` : ""}`);
   await writeTextFile(context.env.aiPromptPath, prompt);

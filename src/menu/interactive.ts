@@ -16,7 +16,7 @@ export type MenuAction =
 
 export interface InteractiveHandlers {
   crawl(options: CommonCliOptions): Promise<void>;
-  plan(options: CommonCliOptions): Promise<void>;
+  plan(options: CommonCliOptions): Promise<JourneyPlanResult>;
   generate(options: CommonCliOptions): Promise<void>;
   run(options: CommonCliOptions): Promise<void>;
   repair(options: CommonCliOptions): Promise<void>;
@@ -24,6 +24,11 @@ export interface InteractiveHandlers {
   clear(options: CommonCliOptions): Promise<void>;
   list(options: CommonCliOptions): Promise<void>;
   validate(options: CommonCliOptions): Promise<void>;
+}
+
+export interface JourneyPlanResult {
+  options: CommonCliOptions;
+  planText: string;
 }
 
 export async function runInteractiveMenu(handlers: InteractiveHandlers): Promise<void> {
@@ -67,7 +72,7 @@ export async function runInteractiveMenu(handlers: InteractiveHandlers): Promise
         await handlers.generate(await promptGenerateOptions());
         break;
       case "plan":
-        await handlers.plan(await promptPlanOptions());
+        await handlePlanAction(handlers, await promptPlanOptions());
         break;
       case "run":
         await handlers.run(await promptRunOptions());
@@ -165,6 +170,49 @@ async function promptPlanOptions(): Promise<CommonCliOptions> {
     hint: parseListInput((await askText("Planning hints, comma-separated (blank = none): ")) ?? ""),
     siteConfig: await askText("Site config path (blank = none): "),
   };
+}
+
+async function handlePlanAction(
+  handlers: InteractiveHandlers,
+  options: CommonCliOptions,
+): Promise<void> {
+  const result = await handlers.plan(options);
+  const implement = await confirm({
+    message: "Implement this journey plan into generated tests now?",
+    default: false,
+  });
+
+  if (!implement) {
+    return;
+  }
+
+  const generationMode = await select<"new" | "regenerate">({
+    message: "How should implementation behave?",
+    choices: [
+      {
+        name: "Generate tests for uncovered pages",
+        value: "new",
+        description: "Preserve existing coverage and add new tests where missing",
+      },
+      {
+        name: "Regenerate tests for covered pages",
+        value: "regenerate",
+        description: "Replace coverage for pages already represented in TestGen data",
+      },
+    ],
+  });
+
+  const dryRun = await confirm({
+    message: "Dry run implementation only?",
+    default: false,
+  });
+
+  await handlers.generate({
+    ...result.options,
+    generationMode,
+    dryRun,
+    journeyPlanText: result.planText,
+  });
 }
 
 async function promptRunOptions(): Promise<CommonCliOptions> {
