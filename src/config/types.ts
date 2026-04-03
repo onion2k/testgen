@@ -37,7 +37,9 @@ export interface CommonCliOptions {
   auth?: boolean;
   maxPages?: number;
   maxTests?: number;
+  generationMode?: "new" | "regenerate";
   hint?: string[];
+  page?: string[];
   test?: string;
   dryRun?: boolean;
   allowRisky?: boolean;

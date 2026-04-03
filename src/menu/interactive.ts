@@ -1,0 +1,203 @@
+import { confirm, input, select } from "@inquirer/prompts";
+
+import type { CommonCliOptions } from "../config/types.js";
+
+export type MenuAction =
+  | "crawl"
+  | "plan"
+  | "generate"
+  | "run"
+  | "repair"
+  | "render"
+  | "clear"
+  | "list"
+  | "validate"
+  | "exit";
+
+export interface InteractiveHandlers {
+  crawl(options: CommonCliOptions): Promise<void>;
+  plan(options: CommonCliOptions): Promise<void>;
+  generate(options: CommonCliOptions): Promise<void>;
+  run(options: CommonCliOptions): Promise<void>;
+  repair(options: CommonCliOptions): Promise<void>;
+  render(options: CommonCliOptions): Promise<void>;
+  clear(options: CommonCliOptions): Promise<void>;
+  list(options: CommonCliOptions): Promise<void>;
+  validate(options: CommonCliOptions): Promise<void>;
+}
+
+export async function runInteractiveMenu(handlers: InteractiveHandlers): Promise<void> {
+  let shouldExit = false;
+
+  while (!shouldExit) {
+    const action = await select<MenuAction>({
+      message: "Choose an action",
+      choices: [
+        {
+          name: "Plan site journeys",
+          value: "plan",
+          description: "Crawl the site and produce an e2e journey test plan",
+        },
+        {
+          name: "Generate tests",
+          value: "generate",
+          description: "Create new tests or regenerate existing page coverage; includes crawl",
+        },
+        { name: "Run generated tests", value: "run", description: "Execute site tests with Playwright" },
+        { name: "Repair failing tests", value: "repair", description: "Run repair flow for failing generated tests" },
+        { name: "Render site tests", value: "render", description: "Re-render site test files from TestGen data" },
+        {
+          name: "Clear generated content",
+          value: "clear",
+          description: "Delete all generated content for the current site workspace",
+        },
+        { name: "List TestGen specs", value: "list", description: "Show stored TestGen test specs" },
+        { name: "Validate TestGen specs", value: "validate", description: "Validate one or all stored specs" },
+        { name: "Crawl site pages", value: "crawl", description: "Optional: inspect and save a crawl graph only" },
+        { name: "Exit", value: "exit", description: "Leave the interactive menu" },
+      ],
+      pageSize: 10,
+    });
+
+    switch (action) {
+      case "crawl":
+        await handlers.crawl(await promptCrawlOptions());
+        break;
+      case "generate":
+        await handlers.generate(await promptGenerateOptions());
+        break;
+      case "plan":
+        await handlers.plan(await promptPlanOptions());
+        break;
+      case "run":
+        await handlers.run(await promptRunOptions());
+        break;
+      case "repair":
+        await handlers.repair(await promptRepairOptions());
+        break;
+      case "render":
+        await handlers.render({});
+        break;
+      case "clear": {
+        const confirmed = await confirm({
+          message: "Delete all generated content for the current site?",
+          default: false,
+        });
+        if (confirmed) {
+          await handlers.clear({});
+        }
+        break;
+      }
+      case "list":
+        await handlers.list({});
+        break;
+      case "validate":
+        await handlers.validate(await promptValidateOptions());
+        break;
+      case "exit":
+        shouldExit = true;
+        break;
+    }
+
+    if (!shouldExit) {
+      const continueMenu = await confirm({
+        message: "Back to the menu?",
+        default: true,
+      });
+      shouldExit = !continueMenu;
+    }
+  }
+}
+
+export function parseListInput(inputValue: string): string[] {
+  return inputValue
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
+async function promptCrawlOptions(): Promise<CommonCliOptions> {
+  return {
+    baseUrl: await askText("Base URL override (blank = use .env): "),
+    auth: await confirm({ message: "Use auth flow?", default: false }),
+    maxPages: await askNumber("Max pages (blank = default): "),
+    siteConfig: await askText("Site config path (blank = none): "),
+  };
+}
+
+async function promptGenerateOptions(): Promise<CommonCliOptions> {
+  const generationMode = await select<"new" | "regenerate">({
+    message: "How should generation behave?",
+    choices: [
+      {
+        name: "Generate tests for pages without coverage",
+        value: "new",
+        description: "Only target uncovered pages",
+      },
+      {
+        name: "Regenerate tests for pages with existing coverage",
+        value: "regenerate",
+        description: "Replace coverage for already-generated pages",
+      },
+    ],
+  });
+
+  return {
+    baseUrl: await askText("Base URL override (blank = use .env): "),
+    auth: await confirm({ message: "Use auth flow?", default: false }),
+    maxPages: await askNumber("Max pages (blank = default): "),
+    maxTests: await askNumber("Max tests (blank = no limit): "),
+    generationMode,
+    hint: parseListInput((await askText("Hints, comma-separated (blank = none): ")) ?? ""),
+    page: parseListInput(
+      (await askText("Page selectors, comma-separated (blank = all matching): ")) ?? "",
+    ),
+    dryRun: await confirm({ message: "Dry run only?", default: false }),
+    siteConfig: await askText("Site config path (blank = none): "),
+  };
+}
+
+async function promptPlanOptions(): Promise<CommonCliOptions> {
+  return {
+    baseUrl: await askText("Base URL override (blank = use .env): "),
+    auth: await confirm({ message: "Use auth flow?", default: false }),
+    maxPages: await askNumber("Max pages (blank = default): "),
+    hint: parseListInput((await askText("Planning hints, comma-separated (blank = none): ")) ?? ""),
+    siteConfig: await askText("Site config path (blank = none): "),
+  };
+}
+
+async function promptRunOptions(): Promise<CommonCliOptions> {
+  return {
+    test: await askText("Run only one test by id or name (blank = all): "),
+  };
+}
+
+async function promptRepairOptions(): Promise<CommonCliOptions> {
+  return {
+    baseUrl: await askText("Base URL override (blank = use .env): "),
+    auth: await confirm({ message: "Use auth flow?", default: false }),
+    maxPages: await askNumber("Max pages (blank = default): "),
+    hint: parseListInput((await askText("Hints, comma-separated (blank = none): ")) ?? ""),
+    test: await askText("Repair only one test by id or name (blank = all failures): "),
+    siteConfig: await askText("Site config path (blank = none): "),
+  };
+}
+
+async function promptValidateOptions(): Promise<CommonCliOptions> {
+  return {
+    test: await askText("Validate only one test by id or name (blank = all): "),
+  };
+}
+
+async function askText(message: string): Promise<string | undefined> {
+  const value = (await input({ message })).trim();
+  return value || undefined;
+}
+
+async function askNumber(message: string): Promise<number | undefined> {
+  const value = await askText(message);
+  if (!value) return undefined;
+  const parsed = Number(value);
+  return Number.isNaN(parsed) ? undefined : parsed;
+}

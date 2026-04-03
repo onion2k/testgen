@@ -31,13 +31,27 @@ Run the CLI with:
 npm run app -- <command>
 ```
 
+Or open the interactive menu:
+
+```bash
+npm run app --
+```
+
+You can also launch it explicitly with:
+
+```bash
+npm run app -- menu
+```
+
 Available commands:
 
 - `crawl`
+- `plan`
 - `generate`
 - `run`
 - `repair`
 - `render`
+- `clear`
 - `list`
 - `validate`
 
@@ -78,6 +92,20 @@ Flow:
 6. Render site test files to `.testgen/sites/<site-key>/site-tests/specs/`.
 7. Render site test page objects to `.testgen/sites/<site-key>/site-tests/page-objects/`.
 
+### Plan
+
+```bash
+npm run app -- plan --hint "focus on checkout and account journeys"
+```
+
+Flow:
+
+1. Crawl the site.
+2. Build an AI prompt focused on end-to-end journeys.
+3. Run `AI_COMMAND`.
+4. Save a Markdown journey plan under the current run artifacts.
+5. Print the plan to the terminal.
+
 ### Render
 
 ```bash
@@ -93,6 +121,14 @@ npm run app -- run
 ```
 
 Runs the generated Playwright tests for the current site workspace and prints a passed/failed summary plus the saved Playwright JSON report path.
+
+### Clear
+
+```bash
+npm run app -- clear
+```
+
+Deletes all generated content for the current site workspace, including TestGen data, rendered site tests, artifacts, and auth state for that site.
 
 ### Repair
 
@@ -147,6 +183,8 @@ Each `BASE_URL` gets its own isolated workspace under `.testgen/sites/<site-key>
 - `.testgen/sites/<site-key>/site-tests/specs/*.spec.ts`
 - `.testgen/sites/<site-key>/site-tests/page-objects/*.page.ts`
 - `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/discovery.json`
+- `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/journey-plan-prompt.txt`
+- `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/journey-test-plan.md`
 - `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/ai-prompt.txt`
 - `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/ai-output.json`
 - `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/validated-tests.json`

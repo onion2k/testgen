@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import fs from "fs-extra";
 
 import { pathExists, readTextFile } from "../shared/fs.js";
 
@@ -32,6 +33,35 @@ export async function invokeCliProvider(
 
   throw new Error(
     `AI command did not produce JSON output. Expected stdout JSON or output file at: ${paths.outputPath}`,
+  );
+}
+
+export async function invokeCliTextProvider(
+  command: string,
+  prompt: string,
+  paths: AiInvocationPaths,
+): Promise<string> {
+  if (!command) {
+    throw new Error("AI_COMMAND is required for plan generation.");
+  }
+
+  await fs.remove(paths.outputPath);
+  const stdout = await runShellCommand(command, prompt, {
+    AI_PROMPT: prompt,
+    AI_PROMPT_PATH: paths.promptPath,
+    AI_OUTPUT_PATH: paths.outputPath,
+  });
+
+  if (await pathExists(paths.outputPath)) {
+    return (await readTextFile(paths.outputPath)).trim();
+  }
+
+  if (stdout.trim().length > 0) {
+    return stdout.trim();
+  }
+
+  throw new Error(
+    `AI command did not produce text output. Expected stdout text or output file at: ${paths.outputPath}`,
   );
 }
 

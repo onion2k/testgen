@@ -9,6 +9,7 @@ export interface BuildPromptOptions {
   baseUrl: string;
   crawlGraph: CrawlGraph;
   existingTests: TestSpec[];
+  generationMode?: "new" | "regenerate";
   hints: string[];
   failingTest?: TestSpec;
   failureSummary?: string;
@@ -137,6 +138,13 @@ export async function buildPrompt(options: BuildPromptOptions): Promise<string> 
 
   if (options.mode === "generate") {
     lines.splice(2, 0, "Generation guidance:", await loadGenerationPrompt(), "");
+    lines.splice(
+      4,
+      0,
+      `Generation selection mode: ${options.generationMode ?? "new"}`,
+      "Generate tests only for the pages included in the crawl graph below.",
+      "",
+    );
   }
 
   if (options.hints.length > 0) {

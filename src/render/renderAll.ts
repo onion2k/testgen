@@ -1,4 +1,5 @@
 import path from "node:path";
+import fs from "fs-extra";
 
 import { ensureDir, writeTextFile } from "../shared/fs.js";
 import type { AppPaths } from "../shared/paths.js";
@@ -7,6 +8,8 @@ import { collectPageObjectInputs, renderPageObject } from "./renderPageObject.js
 import { renderPlaywrightTest } from "./renderPlaywrightTest.js";
 
 export async function renderAllOutputs(paths: AppPaths, specs: TestSpec[]): Promise<void> {
+  await fs.emptyDir(paths.siteTestSpecDir);
+  await fs.emptyDir(paths.siteTestPageObjectsDir);
   await ensureDir(paths.siteTestSpecDir);
   await ensureDir(paths.siteTestPageObjectsDir);
 

@@ -1,6 +1,8 @@
 import path from "node:path";
 import fg from "fast-glob";
 
+import fs from "fs-extra";
+
 import { readJsonFile, writeJsonFile } from "../shared/fs.js";
 import type { AppPaths } from "../shared/paths.js";
 import { testSpecSchema, type TestSpec } from "./schema.js";
@@ -26,4 +28,9 @@ export async function writeTestSpecs(paths: AppPaths, specs: TestSpec[]): Promis
   }
 
   return writtenFiles;
+}
+
+export async function replaceAllTestSpecs(paths: AppPaths, specs: TestSpec[]): Promise<string[]> {
+  await fs.emptyDir(paths.testgenSpecDir);
+  return writeTestSpecs(paths, specs);
 }
