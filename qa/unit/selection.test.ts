@@ -7,11 +7,13 @@ import { createSampleSpec } from "../fixtures/sampleSpec.js";
 function createGraph(): CrawlGraph {
   return {
     baseUrl: "http://example.test",
+    authProfiles: ["public", "customer"],
     visitedAt: new Date().toISOString(),
     pages: [
       {
         path: "/",
         title: "Home",
+        authProfile: "public",
         links: ["/pricing", "/about"],
         headings: ["Home"],
         buttons: [],
@@ -23,6 +25,7 @@ function createGraph(): CrawlGraph {
       {
         path: "/pricing",
         title: "Pricing",
+        authProfile: "public",
         links: ["/"],
         headings: ["Pricing"],
         buttons: [],
@@ -34,6 +37,7 @@ function createGraph(): CrawlGraph {
       {
         path: "/about",
         title: "About",
+        authProfile: "public",
         links: ["/"],
         headings: ["About"],
         buttons: [],
@@ -66,7 +70,7 @@ describe("selection", () => {
         name: "Pricing refresh",
       },
     ];
-    const merged = mergeGeneratedTests(existing, updated, "regenerate", ["/pricing"]);
+    const merged = mergeGeneratedTests(existing, updated, "regenerate", ["public:/pricing"]);
     expect(merged).toHaveLength(1);
     expect(merged[0]?.id).toBe("pricing-refresh");
   });

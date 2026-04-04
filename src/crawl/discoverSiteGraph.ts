@@ -19,6 +19,7 @@ export interface CrawlForm {
 export interface CrawlPageData {
   path: string;
   title: string;
+  authProfile: string;
   canonicalUrl?: string;
   headings: string[];
   buttons: string[];
@@ -31,6 +32,7 @@ export interface CrawlPageData {
 
 export interface CrawlGraph {
   baseUrl: string;
+  authProfiles: string[];
   pages: CrawlPageData[];
   visitedAt: string;
 }
@@ -39,11 +41,13 @@ export interface DiscoverSiteGraphOptions {
   baseUrl: string;
   maxPages: number;
   storageStatePath?: string;
+  authProfile?: string;
   sitemapUrls?: string[];
   siteConfig?: SiteConfig;
 }
 
 export async function discoverSiteGraph(options: DiscoverSiteGraphOptions): Promise<CrawlGraph> {
+  const authProfile = options.authProfile ?? "public";
   const browser = await chromium.launch();
   const context = await browser.newContext(
     options.storageStatePath ? { storageState: options.storageStatePath } : undefined,
@@ -164,6 +168,7 @@ export async function discoverSiteGraph(options: DiscoverSiteGraphOptions): Prom
       pages.push({
         path: nextPath,
         title: extracted.title,
+        authProfile,
         canonicalUrl: extracted.canonicalUrl,
         headings: extracted.headings,
         buttons: extracted.buttons,
@@ -180,6 +185,7 @@ export async function discoverSiteGraph(options: DiscoverSiteGraphOptions): Prom
 
   return {
     baseUrl: options.baseUrl,
+    authProfiles: [authProfile],
     pages,
     visitedAt: new Date().toISOString(),
   };

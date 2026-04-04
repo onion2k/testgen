@@ -19,7 +19,7 @@ AI_PROMPT_PATH=./artifacts/current/ai-prompt.txt
 AI_OUTPUT_PATH=./artifacts/current/ai-output.json
 ```
 
-3. Optionally create a site config from `site.config.example.ts` to define sitemap paths, login selectors, and crawl hints.
+3. Optionally create `site.config.ts` from `site.config.example.ts` to define sitemap paths, login selectors, auth profiles, and crawl hints. The CLI will auto-load `site.config.ts`, `site.config.js`, `site.config.mjs`, or `site.config.cjs` from the repo root, or you can pass `--site-config <path>`.
 
 For tests and local fixture runs, this repo includes a deterministic stub provider at [stub-ai-cli.mjs](/Users/christopherneale/projects/testgen/qa/fixtures/stub-ai-cli.mjs). That stub is not intended to be the default production `AI_COMMAND`.
 
@@ -59,6 +59,7 @@ Useful flags:
 
 - `--base-url`
 - `--auth`
+- `--auth-profile`
 - `--max-pages`
 - `--max-tests`
 - `--hint`
@@ -153,6 +154,9 @@ If `--auth` is passed and site login configuration is present:
 
 - existing storage state from the site-scoped auth file is reused when available
 - otherwise the configured login recipe is executed and a new storage state file is saved
+- when auth profiles are configured, the app can crawl and generate role-specific journeys using separate storage state files per profile
+
+If `--auth` is passed but no login recipe is found, create `site.config.ts` with `authProfiles` or a `login` block, or pass `--site-config <path>`.
 
 Required env vars for auth:
 

@@ -101,6 +101,7 @@ describe("repair flow", () => {
       hints: [],
       crawlGraph: {
         baseUrl: env.baseUrl,
+        authProfiles: ["public"],
         visitedAt: new Date().toISOString(),
         pages: [],
       },

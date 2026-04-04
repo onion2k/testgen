@@ -7,6 +7,7 @@ const output = [
     description: "Visit the home page and open pricing.",
     startPath: "/",
     requiresAuth: false,
+    authProfile: "public",
     priority: "medium",
     tags: ["generated"],
     actions: [

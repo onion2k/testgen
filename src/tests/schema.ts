@@ -91,6 +91,7 @@ export const testSpecSchema = z.object({
   description: z.string().min(1),
   startPath: z.string().min(1),
   requiresAuth: z.boolean(),
+  authProfile: z.string().min(1).optional(),
   priority: z.enum(["low", "medium", "high", "critical"]).default("medium"),
   tags: z.array(z.string()).default([]),
   actions: z.array(actionSchema).min(1),
@@ -109,3 +110,20 @@ export type TargetRef = z.infer<typeof targetRefSchema>;
 export type TestAction = z.infer<typeof actionSchema>;
 export type TestAssertion = z.infer<typeof assertionSchema>;
 export type TestSpec = z.infer<typeof testSpecSchema>;
+
+export function getEffectiveAuthProfile(spec: Pick<TestSpec, "requiresAuth" | "authProfile">): string {
+  if (!spec.requiresAuth) {
+    return "public";
+  }
+
+  return spec.authProfile?.trim() || "default";
+}
+
+export function normalizeTestSpecAuth(spec: TestSpec): TestSpec {
+  const authProfile = getEffectiveAuthProfile(spec);
+  return {
+    ...spec,
+    requiresAuth: authProfile !== "public",
+    authProfile: authProfile === "public" ? undefined : authProfile,
+  };
+}

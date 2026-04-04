@@ -1,5 +1,5 @@
 import { pageClassName, toCamelCase } from "./naming.js";
-import type { TargetRef, TestAssertion, TestSpec } from "../tests/schema.js";
+import { getEffectiveAuthProfile, type TargetRef, type TestAssertion, type TestSpec } from "../tests/schema.js";
 
 function referencedPages(spec: TestSpec): Array<{ pageId: string; pageName: string }> {
   const pages = new Map<string, { pageId: string; pageName: string }>();
@@ -42,6 +42,7 @@ function renderAssertion(assertion: TestAssertion): string {
 }
 
 export function renderPlaywrightTest(spec: TestSpec): string {
+  const authProfile = getEffectiveAuthProfile(spec);
   const pages = referencedPages(spec);
   const imports = pages
     .map((page) => `import { ${pageClassName(page.pageName)} } from "../page-objects/${page.pageId}.page.js";`)
@@ -70,13 +71,13 @@ export function renderPlaywrightTest(spec: TestSpec): string {
     })
     .join("\n");
   const assertions = spec.assertions.map((assertion) => renderAssertion(assertion)).join("\n");
-  const storageState = spec.requiresAuth
-    ? `test.use({ storageState: "../../../playwright/.auth/user.json" });\n\n`
+  const storageState = authProfile !== "public"
+    ? `test.use({ storageState: "../../testgen-data/playwright/.auth/${authProfile}.json" });\n\n`
     : "";
 
   return `import { expect, test } from "@playwright/test";
 ${imports ? `${imports}\n` : ""}
-${storageState}test.describe(${JSON.stringify(spec.requiresAuth ? "authenticated tests" : "public tests")}, () => {
+${storageState}test.describe(${JSON.stringify(authProfile === "public" ? "public tests" : `${authProfile} authenticated tests`)}, () => {
   test(${JSON.stringify(spec.name)}, async ({ page }) => {
 ${instances ? `${instances}\n` : ""}${actions}
 ${assertions ? `${assertions}\n` : ""}  });

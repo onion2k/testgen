@@ -122,9 +122,11 @@ export function parseListInput(inputValue: string): string[] {
 }
 
 async function promptCrawlOptions(): Promise<CommonCliOptions> {
+  const auth = await confirm({ message: "Use auth flow?", default: false });
   return {
     baseUrl: await askText("Base URL override (blank = use .env): "),
-    auth: await confirm({ message: "Use auth flow?", default: false }),
+    auth,
+    authProfile: auth ? parseListInput((await askText("Auth profiles, comma-separated (blank = all configured): ")) ?? "") : undefined,
     maxPages: await askNumber("Max pages (blank = default): "),
     siteConfig: await askText("Site config path (blank = none): "),
   };
@@ -147,9 +149,11 @@ async function promptGenerateOptions(): Promise<CommonCliOptions> {
     ],
   });
 
+  const auth = await confirm({ message: "Use auth flow?", default: false });
   return {
     baseUrl: await askText("Base URL override (blank = use .env): "),
-    auth: await confirm({ message: "Use auth flow?", default: false }),
+    auth,
+    authProfile: auth ? parseListInput((await askText("Auth profiles, comma-separated (blank = all configured): ")) ?? "") : undefined,
     maxPages: await askNumber("Max pages (blank = default): "),
     maxTests: await askNumber("Max tests (blank = no limit): "),
     generationMode,
@@ -163,9 +167,11 @@ async function promptGenerateOptions(): Promise<CommonCliOptions> {
 }
 
 async function promptPlanOptions(): Promise<CommonCliOptions> {
+  const auth = await confirm({ message: "Use auth flow?", default: false });
   return {
     baseUrl: await askText("Base URL override (blank = use .env): "),
-    auth: await confirm({ message: "Use auth flow?", default: false }),
+    auth,
+    authProfile: auth ? parseListInput((await askText("Auth profiles, comma-separated (blank = all configured): ")) ?? "") : undefined,
     maxPages: await askNumber("Max pages (blank = default): "),
     hint: parseListInput((await askText("Planning hints, comma-separated (blank = none): ")) ?? ""),
     siteConfig: await askText("Site config path (blank = none): "),
@@ -222,9 +228,11 @@ async function promptRunOptions(): Promise<CommonCliOptions> {
 }
 
 async function promptRepairOptions(): Promise<CommonCliOptions> {
+  const auth = await confirm({ message: "Use auth flow?", default: false });
   return {
     baseUrl: await askText("Base URL override (blank = use .env): "),
-    auth: await confirm({ message: "Use auth flow?", default: false }),
+    auth,
+    authProfile: auth ? parseListInput((await askText("Auth profiles, comma-separated (blank = all configured): ")) ?? "") : undefined,
     maxPages: await askNumber("Max pages (blank = default): "),
     hint: parseListInput((await askText("Hints, comma-separated (blank = none): ")) ?? ""),
     test: await askText("Repair only one test by id or name (blank = all failures): "),

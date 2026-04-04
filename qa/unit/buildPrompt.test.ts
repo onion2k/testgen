@@ -9,6 +9,7 @@ describe("buildPrompt", () => {
       baseUrl: "http://example.test",
       crawlGraph: {
         baseUrl: "http://example.test",
+        authProfiles: ["public"],
         visitedAt: new Date().toISOString(),
         pages: [],
       },
@@ -26,6 +27,7 @@ describe("buildPrompt", () => {
       baseUrl: "http://example.test",
       crawlGraph: {
         baseUrl: "http://example.test",
+        authProfiles: ["public"],
         visitedAt: new Date().toISOString(),
         pages: [],
       },
@@ -44,6 +46,7 @@ describe("buildPrompt", () => {
       baseUrl: "http://example.test",
       crawlGraph: {
         baseUrl: "http://example.test",
+        authProfiles: ["public"],
         visitedAt: new Date().toISOString(),
         pages: [],
       },
@@ -55,6 +58,7 @@ describe("buildPrompt", () => {
         description: "Sample",
         startPath: "/",
         requiresAuth: false,
+        authProfile: "public",
         priority: "medium",
         tags: [],
         actions: [{ id: "goto-home", type: "goto", path: "/" }],

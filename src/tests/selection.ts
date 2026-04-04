@@ -1,10 +1,11 @@
 import type { CrawlGraph } from "../crawl/discoverSiteGraph.js";
-import type { TestSpec } from "./schema.js";
+import { getEffectiveAuthProfile, type TestSpec } from "./schema.js";
 
 export interface GenerationTargetSelection {
   mode: "new" | "regenerate";
   selectedPages: CrawlGraph["pages"];
   selectedPaths: string[];
+  selectedKeys: string[];
   matchedSelectors: string[];
   unmatchedSelectors: string[];
 }
@@ -17,7 +18,9 @@ export function selectGenerationTargets(
 ): GenerationTargetSelection {
   const coveredPaths = collectCoveredPaths(existingTests);
   const modeSelectedPages = crawlGraph.pages.filter((page) =>
-    mode === "new" ? !coveredPaths.has(page.path) : coveredPaths.has(page.path),
+    mode === "new"
+      ? !coveredPaths.has(pageCoverageKey(page.path, page.authProfile))
+      : coveredPaths.has(pageCoverageKey(page.path, page.authProfile)),
   );
 
   if (selectors.length === 0) {
@@ -25,6 +28,7 @@ export function selectGenerationTargets(
       mode,
       selectedPages: modeSelectedPages,
       selectedPaths: modeSelectedPages.map((page) => page.path),
+      selectedKeys: modeSelectedPages.map((page) => pageCoverageKey(page.path, page.authProfile)),
       matchedSelectors: [],
       unmatchedSelectors: [],
     };
@@ -51,6 +55,7 @@ export function selectGenerationTargets(
     mode,
     selectedPages,
     selectedPaths: selectedPages.map((page) => page.path),
+    selectedKeys: selectedPages.map((page) => pageCoverageKey(page.path, page.authProfile)),
     matchedSelectors,
     unmatchedSelectors,
   };
@@ -59,7 +64,7 @@ export function selectGenerationTargets(
 export function selectTestsForPaths(specs: TestSpec[], paths: string[]): TestSpec[] {
   const pathSet = new Set(paths);
   return specs.filter((spec) => {
-    const relatedPaths = collectSpecPaths(spec);
+    const relatedPaths = collectSpecPagePaths(spec);
     return relatedPaths.some((relatedPath) => pathSet.has(relatedPath));
   });
 }
@@ -68,15 +73,15 @@ export function mergeGeneratedTests(
   existingTests: TestSpec[],
   updatedTests: TestSpec[],
   mode: "new" | "regenerate",
-  selectedPaths: string[],
+  selectedKeys: string[],
 ): TestSpec[] {
   if (mode === "new") {
     return mergeById(existingTests, updatedTests);
   }
 
-  const selectedPathSet = new Set(selectedPaths);
+  const selectedPathSet = new Set(selectedKeys);
   const untouched = existingTests.filter((spec) => {
-    const relatedPaths = collectSpecPaths(spec);
+    const relatedPaths = collectSpecCoverageKeys(spec);
     return !relatedPaths.some((relatedPath) => selectedPathSet.has(relatedPath));
   });
 
@@ -97,10 +102,10 @@ function mergeById(existing: TestSpec[], updated: TestSpec[]): TestSpec[] {
 }
 
 function collectCoveredPaths(specs: TestSpec[]): Set<string> {
-  return new Set(specs.flatMap((spec) => collectSpecPaths(spec)));
+  return new Set(specs.flatMap((spec) => collectSpecCoverageKeys(spec)));
 }
 
-function collectSpecPaths(spec: TestSpec): string[] {
+function collectSpecPagePaths(spec: TestSpec): string[] {
   const paths = new Set<string>([spec.startPath]);
   for (const action of spec.actions) {
     if ("target" in action && action.target.pagePath) {
@@ -113,6 +118,26 @@ function collectSpecPaths(spec: TestSpec): string[] {
     }
   }
   return [...paths];
+}
+
+function collectSpecCoverageKeys(spec: TestSpec): string[] {
+  const authProfile = getEffectiveAuthProfile(spec);
+  const paths = new Set<string>([pageCoverageKey(spec.startPath, authProfile)]);
+  for (const action of spec.actions) {
+    if ("target" in action && action.target.pagePath) {
+      paths.add(pageCoverageKey(action.target.pagePath, authProfile));
+    }
+  }
+  for (const assertion of spec.assertions) {
+    if ("target" in assertion && assertion.target.pagePath) {
+      paths.add(pageCoverageKey(assertion.target.pagePath, authProfile));
+    }
+  }
+  return [...paths];
+}
+
+function pageCoverageKey(path: string, authProfile: string): string {
+  return `${authProfile}:${path}`;
 }
 
 function matchesPageSelector(page: CrawlGraph["pages"][number], selector: string): boolean {

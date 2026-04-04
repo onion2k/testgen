@@ -27,6 +27,7 @@ export async function buildPrompt(options: BuildPromptOptions): Promise<string> 
     "description": "string",
     "startPath": "string",
     "requiresAuth": false,
+    "authProfile": "public|customer|admin (omit or use public for public tests)",
     "priority": "low|medium|high|critical",
     "tags": ["string"],
     "actions": [
@@ -72,6 +73,7 @@ export async function buildPrompt(options: BuildPromptOptions): Promise<string> 
     "description": "Navigate from the home page to the pricing page.",
     "startPath": "/",
     "requiresAuth": false,
+    "authProfile": "public",
     "priority": "medium",
     "tags": ["navigation", "marketing"],
     "actions": [
@@ -121,7 +123,9 @@ export async function buildPrompt(options: BuildPromptOptions): Promise<string> 
     "- Do not emit Playwright code.",
     "- Use deterministic structured test specs.",
     "- Keep actions and assertions limited to the supported schema.",
-    "- Every object in the array must include id, name, description, startPath, requiresAuth, actions, assertions, and metadata.",
+    "- Every object in the array must include id, name, description, startPath, requiresAuth, authProfile, actions, assertions, and metadata.",
+    "- Use `authProfile: \"public\"` for unauthenticated tests, otherwise use the exact auth profile name from the crawl graph.",
+    "- Ensure `requiresAuth` matches `authProfile`.",
     "- Metadata placeholder values are acceptable. The local app will overwrite metadata fields after validation.",
     "",
     "Required output shape:",

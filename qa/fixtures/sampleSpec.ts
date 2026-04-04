@@ -7,6 +7,7 @@ export function createSampleSpec(): TestSpec {
     description: "Open the home page and navigate to pricing.",
     startPath: "/",
     requiresAuth: false,
+    authProfile: "public",
     priority: "medium",
     tags: ["marketing"],
     actions: [

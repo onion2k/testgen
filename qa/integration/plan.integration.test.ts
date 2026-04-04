@@ -22,11 +22,13 @@ describe("plan flow", () => {
       baseUrl: "http://example.test",
       crawlGraph: {
         baseUrl: "http://example.test",
+        authProfiles: ["public", "customer"],
         visitedAt: new Date().toISOString(),
         pages: [
           {
             path: "/",
             title: "Home",
+            authProfile: "public",
             headings: ["Home"],
             buttons: [],
             navItems: ["Blog", "Experiments"],

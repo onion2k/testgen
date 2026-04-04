@@ -5,10 +5,10 @@ import fs from "fs-extra";
 import { buildPrompt } from "./ai/buildPrompt.js";
 import { buildJourneyPlanPrompt } from "./ai/buildJourneyPlanPrompt.js";
 import { invokeCliProvider, invokeCliTextProvider } from "./ai/invokeCliProvider.js";
-import { authenticateIfNeeded } from "./crawl/authenticate.js";
-import { discoverSiteGraph } from "./crawl/discoverSiteGraph.js";
+import { authenticateProfilesIfNeeded } from "./crawl/authenticate.js";
+import { discoverSiteGraph, type CrawlGraph } from "./crawl/discoverSiteGraph.js";
 import { parseSitemapUrls } from "./crawl/sitemap.js";
-import { loadEnv, loadSiteConfig } from "./config/loadEnv.js";
+import { loadEnv, loadSiteConfig, resolveSiteConfigPath } from "./config/loadEnv.js";
 import type { CommonCliOptions, LoadedEnv } from "./config/types.js";
 import { runInteractiveMenu, type JourneyPlanResult } from "./menu/interactive.js";
 import { renderAllOutputs } from "./render/renderAll.js";
@@ -16,7 +16,7 @@ import { ensureDir, writeJsonFile, writeTextFile } from "./shared/fs.js";
 import { createRunContext, resolveAppPaths, type AppPaths } from "./shared/paths.js";
 import type { ArtifactRunContext } from "./config/types.js";
 import { sha256 } from "./shared/hash.js";
-import { testSpecListSchema, type TestSpec } from "./tests/schema.js";
+import { getEffectiveAuthProfile, normalizeTestSpecAuth, testSpecListSchema, type TestSpec } from "./tests/schema.js";
 import { repairFailedTests, runGeneratedTests } from "./tests/repair.js";
 import { listStoredTests, loadTestSpecById, replaceAllTestSpecs } from "./tests/store.js";
 import { mergeGeneratedTests, selectGenerationTargets, selectTestsForPaths } from "./tests/selection.js";
@@ -43,6 +43,7 @@ program
   .command("crawl")
   .option("--base-url <url>")
   .option("--auth")
+  .option("--auth-profile <name...>")
   .option("--max-pages <count>")
   .option("--site-config <path>")
   .action(async (options: CommonCliOptions) => {
@@ -53,6 +54,7 @@ program
   .command("plan")
   .option("--base-url <url>")
   .option("--auth")
+  .option("--auth-profile <name...>")
   .option("--max-pages <count>")
   .option("--hint <text...>")
   .option("--site-config <path>")
@@ -65,6 +67,7 @@ program
   .command("generate")
   .option("--base-url <url>")
   .option("--auth")
+  .option("--auth-profile <name...>")
   .option("--max-pages <count>")
   .option("--max-tests <count>")
   .option("--generation-mode <mode>", "new or regenerate", "new")
@@ -87,6 +90,7 @@ program
   .command("repair")
   .option("--base-url <url>")
   .option("--auth")
+  .option("--auth-profile <name...>")
   .option("--max-pages <count>")
   .option("--hint <text...>")
   .option("--test <idOrName>")
@@ -261,7 +265,7 @@ async function executeGenerate(options: CommonCliOptions): Promise<void> {
 
   if (!options.dryRun) {
     printStage(5, "write and render");
-    const finalSpecs = mergeGeneratedTests(existingTests, normalized, generationMode, selection.selectedPaths);
+    const finalSpecs = mergeGeneratedTests(existingTests, normalized, generationMode, selection.selectedKeys);
     await replaceAllTestSpecs(context.paths, finalSpecs);
     await renderAllOutputs(context.paths, finalSpecs);
     printStep(`Wrote ${normalized.length} spec file(s) and rendered generated output`);
@@ -370,7 +374,7 @@ async function executeList(options: CommonCliOptions): Promise<void> {
   console.log("");
   console.log("TestGen test specs:");
   for (const spec of storedTests) {
-    console.log(`- ${spec.id} [${spec.requiresAuth ? "auth" : "public"}] ${spec.name}`);
+    console.log(`- ${spec.id} [${getEffectiveAuthProfile(spec)}] ${spec.name}`);
   }
   console.log("");
   console.log(`Total: ${storedTests.length}`);
@@ -405,22 +409,95 @@ async function runCrawl(
   options: CommonCliOptions,
 ) {
   printStep("Loading site config and auth state");
-  const siteConfig = await loadSiteConfig(options.siteConfig);
-  const authStatePath = await authenticateIfNeeded(env, siteConfig, Boolean(options.auth));
-  printStep(authStatePath ? `Using auth state: ${authStatePath}` : "Running without auth state");
+  const resolvedSiteConfigPath = await resolveSiteConfigPath(process.cwd(), options.siteConfig);
+  printStep(
+    resolvedSiteConfigPath ? `Using site config: ${resolvedSiteConfigPath}` : "No site config found; using defaults",
+  );
+  const siteConfig = await loadSiteConfig(process.cwd(), options.siteConfig);
   const sitemapUrls = await loadSitemapUrls(env.baseUrl, siteConfig?.sitemapPaths);
   printStep(`Resolved ${sitemapUrls.length} sitemap URL(s)`);
-  printStep(`Crawling ${env.baseUrl} with max pages ${Number(options.maxPages ?? env.crawlMaxPages)}`);
-  const crawlGraph = await discoverSiteGraph({
-    baseUrl: env.baseUrl,
-    maxPages: Number(options.maxPages ?? env.crawlMaxPages),
-    storageStatePath: authStatePath,
-    sitemapUrls,
+  const authSessions = await authenticateProfilesIfNeeded(
+    env,
+    paths,
     siteConfig,
-  });
+    Boolean(options.auth),
+    options.authProfile ?? [],
+  );
+  if (authSessions.length > 0) {
+    printStep(`Prepared auth state for profiles: ${authSessions.map((session) => session.profile).join(", ")}`);
+  } else {
+    printStep("Running without auth state");
+  }
+  printStep(`Crawling ${env.baseUrl} with max pages ${Number(options.maxPages ?? env.crawlMaxPages)}`);
+
+  const crawlGraphs: CrawlGraph[] = [];
+  crawlGraphs.push(
+    await discoverSiteGraph({
+      baseUrl: env.baseUrl,
+      maxPages: Number(options.maxPages ?? env.crawlMaxPages),
+      sitemapUrls,
+      siteConfig,
+      authProfile: "public",
+    }),
+  );
+
+  for (const session of authSessions) {
+    crawlGraphs.push(
+      await discoverSiteGraph({
+        baseUrl: env.baseUrl,
+        maxPages: Number(options.maxPages ?? env.crawlMaxPages),
+        storageStatePath: session.storageStatePath,
+        sitemapUrls,
+        siteConfig: mergeSiteConfigWithProfile(siteConfig, session.profile),
+        authProfile: session.profile,
+      }),
+    );
+  }
+
+  const crawlGraph = combineCrawlGraphs(env.baseUrl, crawlGraphs);
   await writeJsonFile(path.join(run.runDir, "discovery.json"), crawlGraph);
-  printStep(`Captured ${crawlGraph.pages.length} page(s)`);
+  printStep(`Captured ${crawlGraph.pages.length} page(s) across profiles: ${crawlGraph.authProfiles.join(", ")}`);
   return crawlGraph;
+}
+
+function mergeSiteConfigWithProfile(
+  siteConfig: Awaited<ReturnType<typeof loadSiteConfig>>,
+  profile: string,
+) {
+  const profileConfig = siteConfig?.authProfiles?.[profile];
+  if (!siteConfig || !profileConfig?.crawl) {
+    return siteConfig;
+  }
+
+  return {
+    ...siteConfig,
+    crawl: {
+      includePaths: [...new Set([...(siteConfig.crawl?.includePaths ?? []), ...(profileConfig.crawl.includePaths ?? [])])],
+      excludePaths: [...new Set([...(siteConfig.crawl?.excludePaths ?? []), ...(profileConfig.crawl.excludePaths ?? [])])],
+    },
+  };
+}
+
+function combineCrawlGraphs(baseUrl: string, graphs: CrawlGraph[]): CrawlGraph {
+  const authProfiles = [...new Set(graphs.flatMap((graph) => graph.authProfiles))];
+  const pageMap = new Map<string, CrawlGraph["pages"][number]>();
+
+  for (const graph of graphs) {
+    for (const page of graph.pages) {
+      pageMap.set(`${page.authProfile}:${page.path}`, page);
+    }
+  }
+
+  const pages = [...pageMap.values()].sort((left, right) =>
+    left.path === right.path ? left.authProfile.localeCompare(right.authProfile) : left.path.localeCompare(right.path),
+  );
+
+  return {
+    baseUrl,
+    authProfiles,
+    pages,
+    visitedAt: new Date().toISOString(),
+  };
 }
 
 async function loadSitemapUrls(baseUrl: string, sitemapPaths: string[] = ["/sitemap.xml"]): Promise<string[]> {
@@ -445,16 +522,18 @@ async function loadSitemapUrls(baseUrl: string, sitemapPaths: string[] = ["/site
 
 function normalizeGeneratedTests(specs: TestSpec[], runId: string, prompt: string, maxTests?: number): TestSpec[] {
   const limited = typeof maxTests === "number" ? specs.slice(0, maxTests) : specs;
-  return limited.map((spec) => ({
-    ...spec,
-    metadata: {
-      ...spec.metadata,
-      sourceRunId: runId,
-      generationTimestamp: new Date().toISOString(),
-      promptHash: sha256(prompt),
-      repairHistory: spec.metadata.repairHistory ?? [],
-    },
-  }));
+  return limited.map((spec) =>
+    normalizeTestSpecAuth({
+      ...spec,
+      metadata: {
+        ...spec.metadata,
+        sourceRunId: runId,
+        generationTimestamp: new Date().toISOString(),
+        promptHash: sha256(prompt),
+        repairHistory: spec.metadata.repairHistory ?? [],
+      },
+    }),
+  );
 }
 
 function validateGeneratedTests(

@@ -29,5 +29,19 @@ describe("renderers", () => {
     expect(rendered).toContain('test("Home navigation reaches pricing"');
     expect(rendered).toContain("await page.goto(\"/\")");
     expect(rendered).toContain("await expect(page).toHaveURL");
+    expect(rendered).not.toContain("storageState");
+  });
+
+  it("renders role-specific storage state when authProfile is set", () => {
+    const spec = {
+      ...createSampleSpec(),
+      requiresAuth: true,
+      authProfile: "customer",
+    };
+
+    const rendered = renderPlaywrightTest(spec);
+
+    expect(rendered).toContain('storageState: "../../testgen-data/playwright/.auth/customer.json"');
+    expect(rendered).toContain('test.describe("customer authenticated tests"');
   });
 });

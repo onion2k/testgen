@@ -9,7 +9,7 @@ import { renderAllOutputs } from "../render/renderAll.js";
 import { sha256 } from "../shared/hash.js";
 import { readJsonFile, writeJsonFile, writeTextFile } from "../shared/fs.js";
 import type { AppPaths } from "../shared/paths.js";
-import { testSpecListSchema, testSpecSchema, type TestSpec } from "./schema.js";
+import { normalizeTestSpecAuth, testSpecListSchema, testSpecSchema, type TestSpec } from "./schema.js";
 import { listStoredTests, loadTestSpecById, writeTestSpecs } from "./store.js";
 
 interface PlaywrightJsonReport {
@@ -82,7 +82,7 @@ export async function repairFailedTests(options: RepairOptions): Promise<TestSpe
     });
     const candidate = Array.isArray(rawOutput) ? rawOutput[0] : rawOutput;
     const parsed = testSpecSchema.parse(candidate);
-    const updated: TestSpec = {
+    const updated: TestSpec = normalizeTestSpecAuth({
       ...failure.spec,
       ...parsed,
       id: failure.spec.id,
@@ -99,7 +99,7 @@ export async function repairFailedTests(options: RepairOptions): Promise<TestSpe
           },
         ],
       },
-    };
+    });
     repaired.push(updated);
   }
 

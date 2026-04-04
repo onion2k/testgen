@@ -37,11 +37,13 @@ describe("generate flow", () => {
     const paths = resolveAppPaths(env, tempDir);
     const crawlGraph = {
       baseUrl: env.baseUrl,
+      authProfiles: ["public"],
       visitedAt: new Date().toISOString(),
       pages: [
         {
           path: "/",
           title: "Home",
+          authProfile: "public",
           canonicalUrl: env.baseUrl,
           headings: ["Home"],
           buttons: ["Search"],
@@ -54,6 +56,7 @@ describe("generate flow", () => {
         {
           path: "/pricing",
           title: "Pricing",
+          authProfile: "public",
           canonicalUrl: `${env.baseUrl}/pricing`,
           headings: ["Pricing"],
           buttons: ["Start trial"],

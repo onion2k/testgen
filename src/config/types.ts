@@ -13,10 +13,18 @@ export interface CrawlHints {
   excludePaths?: string[];
 }
 
+export interface AuthProfileConfig {
+  login?: LoginRecipe;
+  emailEnvVar?: string;
+  passwordEnvVar?: string;
+  crawl?: CrawlHints;
+}
+
 export interface SiteConfig {
   baseUrl?: string;
   sitemapPaths?: string[];
   login?: LoginRecipe;
+  authProfiles?: Record<string, AuthProfileConfig>;
   crawl?: CrawlHints;
 }
 
@@ -35,6 +43,7 @@ export interface LoadedEnv {
 export interface CommonCliOptions {
   baseUrl?: string;
   auth?: boolean;
+  authProfile?: string[];
   maxPages?: number;
   maxTests?: number;
   generationMode?: "new" | "regenerate";
