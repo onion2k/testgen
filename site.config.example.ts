@@ -23,7 +23,7 @@ const siteConfig: SiteConfig = {
       emailEnvVar: "ADMIN_AUTH_EMAIL",
       passwordEnvVar: "ADMIN_AUTH_PASSWORD",
       login: {
-        loginUrl: "/admin/login",
+        loginUrl: "/login",
         emailSelector: 'input[name="email"]',
         passwordSelector: 'input[name="password"]',
         submitSelector: 'button[type="submit"]',
