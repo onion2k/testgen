@@ -34,6 +34,7 @@ describe("render flow", () => {
 
     await renderAllOutputs(paths, [spec]);
     const firstRender = await fs.readFile(path.join(paths.siteTestSpecDir, "home-nav.spec.ts"), "utf8");
+    const authSetup = await fs.readFile(path.join(paths.siteTestSupportDir, "auth.setup.ts"), "utf8");
 
     spec.name = "Home navigation reaches updated pricing";
     await renderAllOutputs(paths, [spec]);
@@ -41,5 +42,6 @@ describe("render flow", () => {
 
     expect(firstRender).not.toBe(secondRender);
     expect(secondRender).toContain("updated pricing");
+    expect(authSetup).toContain("authenticateProfilesIfNeeded");
   });
 });

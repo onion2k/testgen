@@ -183,9 +183,12 @@ async function executePlan(options: CommonCliOptions): Promise<JourneyPlanResult
   printStep(`Built journey planning prompt${options.hint?.length ? ` with ${options.hint.length} hint(s)` : ""}`);
 
   printStage(3, "invoke AI");
+  printStep("Invoking AI command");
   const plan = await invokeCliTextProvider(context.env.aiCommand, prompt, {
     promptPath: context.env.aiPromptPath,
     outputPath: context.env.aiOutputPath,
+  }, {
+    onProgress: (message) => printStep(message),
   });
   await writeTextFile(planArtifactPath, plan);
 
@@ -251,6 +254,8 @@ async function executeGenerate(options: CommonCliOptions): Promise<void> {
   const rawOutput = await invokeCliProvider(context.env.aiCommand, prompt, {
     promptPath: context.env.aiPromptPath,
     outputPath: context.env.aiOutputPath,
+  }, {
+    onProgress: (message) => printStep(message),
   });
   await writeJsonFile(path.join(context.run.runDir, "ai-output.json"), rawOutput);
 
@@ -422,6 +427,7 @@ async function runCrawl(
     siteConfig,
     Boolean(options.auth),
     options.authProfile ?? [],
+    (message) => printStep(message),
   );
   if (authSessions.length > 0) {
     printStep(`Prepared auth state for profiles: ${authSessions.map((session) => session.profile).join(", ")}`);

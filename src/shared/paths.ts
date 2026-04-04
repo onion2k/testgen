@@ -11,6 +11,7 @@ export interface AppPaths {
   siteTestsDir: string;
   siteTestSpecDir: string;
   siteTestPageObjectsDir: string;
+  siteTestSupportDir: string;
   artifactsDir: string;
   authStateDir: string;
   authStatePath: string;
@@ -43,6 +44,7 @@ export function resolveAppPaths(env: LoadedEnv, cwd: string = process.cwd()): Ap
     siteTestsDir,
     siteTestSpecDir: path.join(siteTestsDir, "specs"),
     siteTestPageObjectsDir: path.join(siteTestsDir, "page-objects"),
+    siteTestSupportDir: path.join(siteTestsDir, "support"),
     artifactsDir: path.join(siteDir, "artifacts/runs"),
     authStateDir: path.join(testgenDataDir, "playwright/.auth"),
     authStatePath: path.join(testgenDataDir, "playwright/.auth/user.json"),

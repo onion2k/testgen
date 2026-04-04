@@ -60,7 +60,15 @@ export function collectPageObjectInputs(specs: TestSpec[]): PageTargetGroup[] {
 
 export function renderPageObject(group: PageTargetGroup): string {
   const className = pageClassName(group.pageName);
-  const getterBlocks = group.targets
+  const dedupedTargets = new Map<string, TargetRef>();
+  for (const target of group.targets) {
+    const getterName = toCamelCase(target.locatorName);
+    if (!dedupedTargets.has(getterName)) {
+      dedupedTargets.set(getterName, target);
+    }
+  }
+
+  const getterBlocks = [...dedupedTargets.values()]
     .sort((left, right) => left.locatorName.localeCompare(right.locatorName))
     .map((target) => {
       const getterName = toCamelCase(target.locatorName);

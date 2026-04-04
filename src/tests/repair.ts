@@ -79,6 +79,8 @@ export async function repairFailedTests(options: RepairOptions): Promise<TestSpe
     const rawOutput = await invokeCliProvider(options.aiCommand, prompt, {
       promptPath: options.promptPath,
       outputPath: options.outputPath,
+    }, {
+      onProgress: () => {},
     });
     const candidate = Array.isArray(rawOutput) ? rawOutput[0] : rawOutput;
     const parsed = testSpecSchema.parse(candidate);

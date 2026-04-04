@@ -23,7 +23,7 @@ function referencedPages(spec: TestSpec): Array<{ pageId: string; pageName: stri
 }
 
 function locatorReference(target: TargetRef): string {
-  return `${toCamelCase(target.pageName)}.${toCamelCase(target.locatorName)}`;
+  return `get${pageClassName(target.pageName)}().${toCamelCase(target.locatorName)}`;
 }
 
 function renderAssertion(assertion: TestAssertion): string {
@@ -48,7 +48,12 @@ export function renderPlaywrightTest(spec: TestSpec): string {
     .map((page) => `import { ${pageClassName(page.pageName)} } from "../page-objects/${page.pageId}.page.js";`)
     .join("\n");
   const instances = pages
-    .map((page) => `    const ${toCamelCase(page.pageName)} = new ${pageClassName(page.pageName)}(page);`)
+    .map((page) => {
+      const variableName = toCamelCase(page.pageName);
+      const className = pageClassName(page.pageName);
+      return `    let ${variableName}: ${className} | undefined;
+    const get${className} = () => (${variableName} ??= new ${className}(page));`;
+    })
     .join("\n");
   const actions = spec.actions
     .map((action) => {
@@ -71,13 +76,25 @@ export function renderPlaywrightTest(spec: TestSpec): string {
     })
     .join("\n");
   const assertions = spec.assertions.map((assertion) => renderAssertion(assertion)).join("\n");
-  const storageState = authProfile !== "public"
-    ? `test.use({ storageState: "../../testgen-data/playwright/.auth/${authProfile}.json" });\n\n`
+  const authSupport = authProfile !== "public"
+    ? `import { fileURLToPath } from "node:url";
+import { ensureAuthState } from "../support/auth.setup.js";
+
+const authProfile = ${JSON.stringify(authProfile)};
+const storageStatePath = fileURLToPath(new URL("../../testgen-data/playwright/.auth/${authProfile}.json", import.meta.url));
+
+test.beforeAll(async () => {
+  await ensureAuthState(authProfile);
+});
+
+test.use({ storageState: storageStatePath });
+
+`
     : "";
 
   return `import { expect, test } from "@playwright/test";
 ${imports ? `${imports}\n` : ""}
-${storageState}test.describe(${JSON.stringify(authProfile === "public" ? "public tests" : `${authProfile} authenticated tests`)}, () => {
+${authSupport}test.describe(${JSON.stringify(authProfile === "public" ? "public tests" : `${authProfile} authenticated tests`)}, () => {
   test(${JSON.stringify(spec.name)}, async ({ page }) => {
 ${instances ? `${instances}\n` : ""}${actions}
 ${assertions ? `${assertions}\n` : ""}  });

@@ -155,6 +155,7 @@ If `--auth` is passed and site login configuration is present:
 - existing storage state from the site-scoped auth file is reused when available
 - otherwise the configured login recipe is executed and a new storage state file is saved
 - when auth profiles are configured, the app can crawl and generate role-specific journeys using separate storage state files per profile
+- if `loginUrl` is omitted, the app opens the public site first and tries to discover a same-origin sign-in entry point before filling the configured login form selectors
 
 If `--auth` is passed but no login recipe is found, create `site.config.ts` with `authProfiles` or a `login` block, or pass `--site-config <path>`.
 

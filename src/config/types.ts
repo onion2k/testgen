@@ -1,5 +1,5 @@
 export interface LoginRecipe {
-  loginUrl: string;
+  loginUrl?: string;
   emailSelector: string;
   passwordSelector: string;
   submitSelector: string;

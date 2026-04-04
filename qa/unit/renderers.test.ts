@@ -41,7 +41,44 @@ describe("renderers", () => {
 
     const rendered = renderPlaywrightTest(spec);
 
-    expect(rendered).toContain('storageState: "../../testgen-data/playwright/.auth/customer.json"');
+    expect(rendered).toContain('import { ensureAuthState } from "../support/auth.setup.js"');
+    expect(rendered).toContain("await ensureAuthState(authProfile)");
+    expect(rendered).toContain('storageState: storageStatePath');
     expect(rendered).toContain('test.describe("customer authenticated tests"');
+    expect(rendered).toContain("let home: HomePage | undefined;");
+    expect(rendered).toContain("const getHomePage = () => (home ??= new HomePage(page));");
+    expect(rendered).not.toContain("const home = new HomePage(page);");
+  });
+
+  it("deduplicates repeated locator getters in page objects", () => {
+    const pageObject = renderPageObject({
+      pageId: "checkout",
+      pageName: "Checkout",
+      pagePath: "/checkout",
+      targets: [
+        {
+          pageId: "checkout",
+          pageName: "Checkout",
+          pagePath: "/checkout",
+          locatorId: "next-step-1",
+          locatorName: "Next",
+          locatorType: "role",
+          locatorValue: "button",
+          exact: true,
+        },
+        {
+          pageId: "checkout",
+          pageName: "Checkout",
+          pagePath: "/checkout",
+          locatorId: "next-step-2",
+          locatorName: "Next",
+          locatorType: "role",
+          locatorValue: "button",
+          exact: true,
+        },
+      ],
+    });
+
+    expect(pageObject.match(/get next\(\)/g)).toHaveLength(1);
   });
 });
