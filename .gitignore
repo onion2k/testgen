@@ -6,3 +6,4 @@ test-results
 coverage
 .env
 .playwright-mcp
+.playwright-cli
