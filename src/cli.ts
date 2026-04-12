@@ -11,6 +11,7 @@ import { parseSitemapUrls } from "./crawl/sitemap.js";
 import { loadEnv, loadSiteConfig, resolveSiteConfigPath } from "./config/loadEnv.js";
 import type { CommonCliOptions, LoadedEnv } from "./config/types.js";
 import { runInteractiveMenu, type JourneyPlanResult } from "./menu/interactive.js";
+import { generateJourneyMapArtifacts } from "./map/generateJourneyMapArtifacts.js";
 import { renderAllOutputs } from "./render/renderAll.js";
 import { ensureDir, writeJsonFile, writeTextFile } from "./shared/fs.js";
 import { createRunContext, resolveAppPaths, type AppPaths } from "./shared/paths.js";
@@ -48,6 +49,18 @@ program
   .option("--site-config <path>")
   .action(async (options: CommonCliOptions) => {
     await executeCrawl(options);
+  });
+
+program
+  .command("map")
+  .option("--base-url <url>")
+  .option("--auth")
+  .option("--auth-profile <name...>")
+  .option("--max-pages <count>")
+  .option("--site-config <path>")
+  .description("Explore the site and output a deterministic QA journey map")
+  .action(async (options: CommonCliOptions) => {
+    await executeMap(options);
   });
 
 program
@@ -142,6 +155,7 @@ async function bootstrap(options: Pick<CommonCliOptions, "baseUrl">) {
 async function runMenu(): Promise<void> {
   await runInteractiveMenu({
     crawl: executeCrawl,
+    map: executeMap,
     plan: executePlan,
     generate: executeGenerate,
     run: executeRun,
@@ -163,6 +177,26 @@ async function executeCrawl(options: CommonCliOptions): Promise<void> {
   printResultSummary([
     `Crawled ${crawlGraph.pages.length} pages`,
     `Discovery JSON: ${path.join(context.run.runDir, "discovery.json")}`,
+  ]);
+}
+
+async function executeMap(options: CommonCliOptions): Promise<void> {
+  const context = await bootstrap(options);
+  printWorkspaceSummary("map", context.env, context.paths, context.run);
+  printStage(1, "crawl");
+  const crawlGraph = await runCrawl(context.env, context.paths, context.run, options);
+  printStage(2, "explore journeys");
+  const artifactResult = await generateJourneyMapArtifacts({
+    baseUrl: context.env.baseUrl,
+    crawlGraph,
+    paths: context.paths,
+    runDir: context.run.runDir,
+  });
+
+  printResultSummary([
+    `Mapped ${artifactResult.journeyMap.journeys.length} journey candidate(s)`,
+    `Journey map JSON: ${artifactResult.jsonPath}`,
+    `Journey map Markdown: ${artifactResult.markdownPath}`,
   ]);
 }
 

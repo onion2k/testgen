@@ -46,6 +46,7 @@ npm run app -- menu
 Available commands:
 
 - `crawl`
+- `map`
 - `plan`
 - `generate`
 - `run`
@@ -92,6 +93,19 @@ Flow:
 5. Write TestGen-owned JSON specs under `.testgen/sites/<site-key>/testgen-data/test-specs/`.
 6. Render site test files to `.testgen/sites/<site-key>/site-tests/specs/`.
 7. Render site test page objects to `.testgen/sites/<site-key>/site-tests/page-objects/`.
+
+### Map
+
+```bash
+npm run app -- map --auth --auth-profile customer
+```
+
+Flow:
+
+1. Crawl the site using the existing discovery/auth flow.
+2. Revisit discovered pages with Playwright to collect deterministic transition clues.
+3. Build a structured journey map with likely paths, blockers, and unmapped areas.
+4. Save a QA-readable Markdown report plus supporting JSON under the current run artifacts.
 
 ### Plan
 
@@ -191,6 +205,8 @@ Each `BASE_URL` gets its own isolated workspace under `.testgen/sites/<site-key>
 - `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/discovery.json`
 - `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/journey-plan-prompt.txt`
 - `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/journey-test-plan.md`
+- `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/journey-map.json`
+- `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/journey-map.md`
 - `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/ai-prompt.txt`
 - `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/ai-output.json`
 - `.testgen/sites/<site-key>/artifacts/runs/<timestamp>/validated-tests.json`

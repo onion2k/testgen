@@ -4,6 +4,7 @@ import type { CommonCliOptions } from "../config/types.js";
 
 export type MenuAction =
   | "crawl"
+  | "map"
   | "plan"
   | "generate"
   | "run"
@@ -16,6 +17,7 @@ export type MenuAction =
 
 export interface InteractiveHandlers {
   crawl(options: CommonCliOptions): Promise<void>;
+  map(options: CommonCliOptions): Promise<void>;
   plan(options: CommonCliOptions): Promise<JourneyPlanResult>;
   generate(options: CommonCliOptions): Promise<void>;
   run(options: CommonCliOptions): Promise<void>;
@@ -38,6 +40,11 @@ export async function runInteractiveMenu(handlers: InteractiveHandlers): Promise
     const action = await select<MenuAction>({
       message: "Choose an action",
       choices: [
+        {
+          name: "Map site journeys",
+          value: "map",
+          description: "Explore the site and produce a deterministic QA journey map",
+        },
         {
           name: "Plan site journeys",
           value: "plan",
@@ -67,6 +74,9 @@ export async function runInteractiveMenu(handlers: InteractiveHandlers): Promise
     switch (action) {
       case "crawl":
         await handlers.crawl(await promptCrawlOptions());
+        break;
+      case "map":
+        await handlers.map(await promptMapOptions());
         break;
       case "generate":
         await handlers.generate(await promptGenerateOptions());
@@ -162,6 +172,17 @@ async function promptGenerateOptions(): Promise<CommonCliOptions> {
       (await askText("Page selectors, comma-separated (blank = all matching): ")) ?? "",
     ),
     dryRun: await confirm({ message: "Dry run only?", default: false }),
+    siteConfig: await askText("Site config path (blank = none): "),
+  };
+}
+
+async function promptMapOptions(): Promise<CommonCliOptions> {
+  const auth = await confirm({ message: "Use auth flow?", default: false });
+  return {
+    baseUrl: await askText("Base URL override (blank = use .env): "),
+    auth,
+    authProfile: auth ? parseListInput((await askText("Auth profiles, comma-separated (blank = all configured): ")) ?? "") : undefined,
+    maxPages: await askNumber("Max pages (blank = default): "),
     siteConfig: await askText("Site config path (blank = none): "),
   };
 }
